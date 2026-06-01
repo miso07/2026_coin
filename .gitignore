@@ -1,0 +1,47 @@
+# secrets / env
+.env
+.env.*
+!.env.example
+
+# virtualenv
+venv/
+.venv/
+env/
+
+# python cache
+__pycache__/
+*.py[cod]
+*$py.class
+
+# databases
+*.db
+*.db-shm
+*.db-wal
+*.sqlite
+*.sqlite3
+
+# logs
+logs/
+*.log
+
+# temp
+*.tmp
+*.temp
+
+# IDE / editor
+.vscode/
+.idea/
+*.swp
+
+# build / dist
+build/
+dist/
+*.egg-info/
+
+# Claude / misc
+.claude/
+DB Browser for SQLite/
+
+# OS
+.DS_Store
+Thumbs.db

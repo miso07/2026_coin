@@ -1,0 +1,99 @@
+# ════════════════════════════════════════════════════════════════════
+#  Upbit Golden Hour Scalper - 전략 설정 (config.yaml)
+#  값은 .env 의 일부 변수로도 오버라이드됩니다.
+# ════════════════════════════════════════════════════════════════════
+
+mode:
+  paper_trading: true          # true=모의투자, false=실거래(업비트 API 키 필요)
+  initial_balance: 1000000     # 모의투자 초기 자본(KRW)
+  max_total_investment: 1000000 # 전략 전체 투입 상한(KRW)
+
+exchange:
+  fee_rate: 0.0005             # 업비트 원화마켓 수수료 (0.05%)
+  min_order_krw: 5000          # 업비트 최소 주문금액
+
+# ── 감시 유니버스 ──
+universe:
+  # 비워두면 거래대금 상위 종목을 자동 선정
+  watch_markets: []            # 예: ["KRW-BTC", "KRW-XRP", "KRW-SOL", "KRW-DOGE"]
+  auto_top_n: 25               # watch_markets 비었을 때 거래대금 상위 N개 자동 편입
+  exclude: ["KRW-BTC", "KRW-ETH"]  # 변동성 낮은 메이저 제외(원하면 비우기)
+
+# ── 골든아워(09:00 업비트 등락률 초기화 / 매크로 시간대) ──
+golden_hour:
+  enabled: true
+  windows:                     # HH:MM-HH:MM (한국시간) - 이 구간에 공격성 상향
+    - "09:00-10:00"            # 업비트 09시 초기화 경마장
+    - "22:30-24:00"            # 미국장 개장/지표
+  threshold_relax: 0.05        # 골든아워에는 진입 임계값 완화(점수 -0.05)
+  only_golden_hour: false      # true면 골든아워 외에는 신규 진입 금지
+
+# ── 스캐너(섹터 대장 탐색) ──
+scanner:
+  refresh_sec: 3               # 스캔/매매 루프 주기(초)
+  momentum_lookback_sec: 60    # 단기 모멘텀 측정 윈도우(초)
+  min_change_rate: 0.005       # 신규 진입 후보 최소 전일대비 등락률(0.5%)
+  min_trade_price_24h: 5.0e+9  # 최소 24h 거래대금(유동성 필터, 50억)
+  top_candidates: 5            # 캔들 정밀확인 대상 상위 후보 수
+
+# ── 점수 가중치(정밀 확인용, 1분봉 지표 기반) ──
+scoring:
+  weight_ai: 0.30
+  weight_rsi: 0.20
+  weight_bb: 0.15
+  weight_stoch: 0.15
+  weight_volume: 0.10
+  weight_macd: 0.10
+  entry_threshold: 0.70
+  min_ai_prob: 0.50
+  trend_penalty: 0.15
+  obi_bonus: 0.05              # 호가 매수우위 가점
+  obi_threshold: 0.35
+
+# ── 청산/리스크 (코인은 안전벨트가 없으므로 타이트하게) ──
+exit:
+  dynamic_stoploss: true
+  stoploss_atr_multiplier: 1.2
+  stop_loss_min: -0.005        # 최소 손절폭 -0.5%
+  stop_loss_max: -0.015        # 최대 손절폭 -1.5%
+  stop_loss: -0.015            # 고정모드 시 손절폭
+  take_profit: 0.005           # 1차 익절 +0.5%
+  strong_take_profit: 0.015    # 강력 익절 +1.5%
+  trailing_stop: true
+  trailing_stop_pct: 0.003     # 고점 대비 -0.3% 밀리면 청산
+  max_hold_minutes: 30         # 보유 시간 초과 강제 청산
+  rsi_overbought: 70
+  mfi_overbought: 80
+  ai_weakening: 0.50
+  defensive_ai_low: 0.40
+  defensive_rsi_high: 75
+  extreme_ai_low: 0.30
+  extreme_rsi_high: 85
+
+risk:
+  per_trade_krw: 200000        # 1회 진입 금액
+  position_size_pct: 1.0
+  max_concurrent: 3            # 동시 보유 종목 수
+  pyramiding: true             # 불타기(CIS) 허용 여부
+  max_pyramid_count: 1         # 최대 불타기 횟수 (1회 추가 매수)
+  max_daily_loss: -0.03        # 일일 최대 손실 -3% (도달 시 당일 중단)
+  target_daily_profit: 0.02    # 일일 목표 +2% (도달 시 당일 보존 중단)
+  max_daily_trades: 60
+  max_consecutive_losses: 5
+  cooldown_minutes: 30
+  stoploss_cooldown_minutes: 3 # 손절 후 점진적 쿨다운 기본값
+  crash_detection_pct: -0.05   # 5분 -5% 급락 감지
+  crash_pause_minutes: 30
+
+schedule:
+  health_check_interval: 60
+  low_liquidity_hours: ["03:00-05:00"]  # 새벽 저유동성 진입 제한
+
+ai:
+  use_openvino: false          # OpenVINO IR 모델 사용 여부
+  model_xml: "model.xml"
+  lookback_window: 60
+
+logging:
+  level: "INFO"
+  db_path: "logs/upbit_scalper.db"
