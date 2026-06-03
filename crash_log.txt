@@ -1,0 +1,7 @@
+ERROR:root:LLM Planner 오류: 401 Client Error: Unauthorized for url: https://factchat-cloud.mindlogic.ai/v1/gateway/chat/completions
+INFO:Jangseng:\U0001f7e2 G 매수 KRW-WLD @702 (Score)
+ERROR:root:LLM Planner 오류: 401 Client Error: Unauthorized for url: https://factchat-cloud.mindlogic.ai/v1/gateway/chat/completions
+ERROR:root:LLM Planner 오류: 401 Client Error: Unauthorized for url: https://factchat-cloud.mindlogic.ai/v1/gateway/chat/completions
+ERROR:root:LLM Planner 오류: 401 Client Error: Unauthorized for url: https://factchat-cloud.mindlogic.ai/v1/gateway/chat/completions
+INFO:Jangseng:\U0001f6d1 G 매도 KRW-WLD @693 수익-1.38% | Time Stop (모멘텀 부족)
+ERROR:root:LLM Planner 오류: 401 Client Error: Unauthorized for url: https://factchat-cloud.mindlogic.ai/v1/gateway/chat/completions

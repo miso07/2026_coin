@@ -11,9 +11,9 @@ class ATRManager:
     def __init__(self, config):
         self.cfg = config
         self.stop_loss_pct = self.cfg.get("exit", "stop_loss_max", default=-0.015) # -1.5%
-        self.trailing_stop_pct = self.cfg.get("exit", "trailing_stop_pct", default=0.003) # 0.3%
-        self.time_stop_seconds = 180 # 3분
-        self.time_stop_min_profit = 0.003 # 3분 뒤 최소 0.3% 이상이어야 홀딩
+        self.trailing_stop_pct = self.cfg.get("exit", "trailing_stop_pct", default=0.005) # 0.5%
+        self.time_stop_seconds = 600 # 10분 유지
+        self.time_stop_min_profit = -0.01 # 10분 뒤 -1.0% 이하로 물려있을 때만 타임스탑 컷 (휩쏘 버티기 강화)
         self.take_profit_1 = 0.02 # +2.0%
         self.take_profit_2 = 0.05 # +5.0%
 
@@ -51,9 +51,9 @@ class ATRManager:
             return {"action": "SELL", "reason": "Stop Loss"}
             
         # 2. 트레일링 스탑 (수익권에서 고점 대비 하락 시)
-        # 0.8% 이상 수익이 났을 때만 트레일링 활성화
+        # 1.5% 이상 수익이 났을 때만 트레일링 활성화 (좀 더 길게 먹기 위함)
         max_profit_pct = (max_price - buy_price) / buy_price
-        if max_profit_pct >= 0.008:
+        if max_profit_pct >= 0.015:
             drawdown_from_peak = (max_price - current_price) / max_price
             if drawdown_from_peak >= self.trailing_stop_pct:
                 return {"action": "SELL", "reason": "Trailing Stop"}

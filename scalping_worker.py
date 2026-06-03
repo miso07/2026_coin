@@ -15,6 +15,7 @@ from jangseng02_atr import ATRManager
 from jangseng02_theme import ThemeEngine
 from jangseng03_planner import StrategyPlanner
 from jangseng02_market_monitor import MarketMonitor
+from jangseng05_mcp_server import ExpertTwinMCP
 
 @dataclass
 class Position:
@@ -64,6 +65,9 @@ class ScalpingWorker(QThread):
         self.theme_engine = ThemeEngine(cfg)
         self.llm_planner = StrategyPlanner(cfg)
         self.market_monitor = MarketMonitor(self.ws_worker, cfg)
+        
+        # 3. MCP Server (추상화 계층)
+        self.mcp = ExpertTwinMCP(self.client, self.db, self.alert)
 
         self.refresh_sec = 0.5 # WebSocket 기반이므로 0.5초(또는 그 이하) 초고속 스캔
         self.momentum_lookback = cfg.get("scanner", "momentum_lookback_sec", default=60)
@@ -82,6 +86,7 @@ class ScalpingWorker(QThread):
         self.initial_balance = self.balance
         self.max_total = float(cfg.get("mode", "max_total_investment", default=1000000))
         self.positions: dict[str, Position] = {}
+        self.cooldowns: dict[str, float] = {}
 
         self.total_trades = 0
         self.wins = 0
@@ -185,8 +190,16 @@ class ScalpingWorker(QThread):
             return False
             
         market = row_info["market"]
-        # Pattern Engine 체크
-        df = self.client.get_ohlcv(market, count=20)
+        
+        # 쿨다운 체크
+        if market in self.cooldowns:
+            if time.time() < self.cooldowns[market]:
+                return False
+            else:
+                del self.cooldowns[market]
+                
+        # Pattern Engine 체크 (RSI/VWAP 계산을 위해 60봉 호출)
+        df = self.client.get_ohlcv(market, count=60)
         pat = self.pattern_engine.analyze(market, df)
         
         # 호가창 벽 허물기(Wall Eater) 틱 체크
@@ -219,9 +232,16 @@ class ScalpingWorker(QThread):
             return False
 
         try:
-            res = self.client.buy_market(market, invest, price)
+            # MCP 도구를 통한 자율 매수 실행 (Event-driven)
+            res = self.mcp.execute_tool("buy_market", {
+                "market": market, 
+                "invest_krw": invest, 
+                "price": price
+            })
+            if "error" in res:
+                raise Exception(res["error"])
         except Exception as e:
-            self.log(f"❌ {market} 매수 실패: {e}", "ERROR")
+            self.log(f"❌ {market} 매수 실패 (MCP Error): {e}", "ERROR")
             return False
 
         units = res.get("quantity", invest / price * (1 - self.client.fee_rate))
@@ -267,12 +287,27 @@ class ScalpingWorker(QThread):
     def _sell(self, pos: Position, price: float, reason: str):
         try:
             qty = pos.units
-            res = self.client.sell_market(pos.market, qty, price)
+            # MCP 도구를 통한 자율 매도 실행
+            res = self.mcp.execute_tool("sell_market", {
+                "market": pos.market,
+                "qty": qty,
+                "price": price
+            })
+            if "error" in res:
+                raise Exception(res["error"])
         except Exception as e:
-            self.log(f"❌ {pos.market} 매도 실패: {e}", "ERROR")
+            self.log(f"❌ {pos.market} 매도 실패 (MCP Error): {e}", "ERROR")
             return
             
         profit = pos.profit_pct(price)
+        
+        # 손실 발생 시 QA 에이전트 연동을 위한 자동 RCA 기록 (MCP Tool 활용)
+        if profit < 0:
+            self.mcp.execute_tool("log_rca", {
+                "market": pos.market,
+                "message": f"손실 청산({profit:+.2%}). 사유: {reason}"
+            })
+            
         net = res.get("net_amount", qty * price * (1 - self.client.fee_rate))
         if self.paper:
             self.balance += net
@@ -284,6 +319,11 @@ class ScalpingWorker(QThread):
             self.losses += 1
             
         self.positions.pop(pos.market, None)
+        
+        # 매도 후 쿨다운 적용
+        cd_mins = self.cfg.get("risk", "cooldown_minutes", default=10)
+        self.cooldowns[pos.market] = time.time() + (cd_mins * 60)
+        
         self.log(f"{'💰' if profit>0 else '🛑'} G 매도 {pos.market} @{price:,.4g} 수익{profit:+.2%} | {reason}")
         kind = "sell_profit" if profit > 0 else "sell_loss"
         self.alert.send(f"[G 매도] {pos.market}\n청산 {price:,.4g}원 | 수익 {profit:+.2%}\n사유 {reason}", kind)

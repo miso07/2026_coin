@@ -13,7 +13,7 @@ import math
 class ScoreEngine:
     def __init__(self, config):
         self.cfg = config
-        self.buy_threshold = self.cfg.get("scoring", "entry_threshold", default=70)
+        self.buy_threshold = self.cfg.get("scoring", "entry_threshold", default=85)
         self.watch_threshold = self.cfg.get("scoring", "watch_threshold", default=65)
 
     def evaluate(self, market: str, ticker_data: dict, orderbook_data: dict = None) -> dict:
@@ -84,5 +84,12 @@ class ScoreEngine:
         }
 
     def update_thresholds(self, buy_th: float, watch_th: float):
-        self.buy_threshold = buy_th
-        self.watch_threshold = watch_th
+        # LLM이 0.7과 같이 백분율로 응답하는 환각(Hallucination) 방어
+        if buy_th < 10:
+            buy_th *= 100
+        if watch_th < 10:
+            watch_th *= 100
+            
+        # 매수컷 하한선 85점 강제 (무지성 매수 방지)
+        self.buy_threshold = max(85.0, float(buy_th))
+        self.watch_threshold = float(watch_th)
